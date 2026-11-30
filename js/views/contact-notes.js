@@ -46,8 +46,15 @@ function arrow(text, label, disabled, onClick) {
   return button;
 }
 
+// Which contact's notes are being arranged. Moving a note saves it, which redraws the whole contact page,
+// so this is remembered here (not inside the section) and only cleared by "Done" or by leaving the page.
+let arrangingFor = null;
+window.addEventListener('hashchange', () => {
+  arrangingFor = null;
+});
+
 export function renderNotesSection(contact) {
-  let arranging = false;
+  let arranging = arrangingFor === contact.id;
   const section = collapsible({ key: 'notes', title: strings['notes.title'], className: 'notes' });
   const { actionsEl, bodyEl } = section;
 
@@ -56,6 +63,7 @@ export function renderNotesSection(contact) {
     actionsEl.replaceChildren();
     const list = notes.listFor(contact.id);
     if (list.length < 2) arranging = false;
+    arrangingFor = arranging ? contact.id : null;
     section.update({ count: list.length });
 
     if (list.length >= 2) {
