@@ -19,7 +19,8 @@ export function openCalendarChooser({ id, values, fallback, names = [] }) {
   const withLine = names.length ? t('cal.with', { names: names.join(', ') }) : ''; // "With: Anna, Ben"
   const info = calendarInfo(values.date, values.repeat);
   if (!info) return Promise.resolve();
-  const texts = calendarTexts({ title: values.title, details: values.details, fallback, withLine });
+  const withTitle = names.length ? t('cal.withTitle', { names: names.join(', ') }) : ''; // "with Anna, Ben"
+  const texts = calendarTexts({ title: values.title, details: values.details, fallback, withLine, withTitle });
   return new Promise((resolve) => {
     // iPhone Safari cancels a file download that has only just started if the page changes at the same moment
     // (which happens when this pop-up was opened by saving a new event), so the caller waits a moment after a download.

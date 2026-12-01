@@ -451,6 +451,7 @@ export const strings = {
   'cal.file': "Download calendar file",
   'cal.cancel': "Cancel",
   'cal.with': "With: {names}",
+  'cal.withTitle': "with {names}",
   'cal.nextDay': "(next day)",
   'cal.timeReadingDefault': "{range} (1 hour by default)",
   'cal.timeErrEnd': "I can't read the end time.",

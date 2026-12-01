@@ -455,6 +455,7 @@ export default {
   'cal.file': "Kalenderdatei herunterladen",
   'cal.cancel': "Abbrechen",
   'cal.with': "Mit: {names}",
+  'cal.withTitle': "mit {names}",
   'cal.nextDay': "(Folgetag)",
   'cal.timeReadingDefault': "{range} (standardmäßig 1 Stunde)",
   'cal.timeErrEnd': "Das Ende kann ich nicht lesen.",

@@ -39,10 +39,18 @@ export function calendarInfo(date, repeat = false) {
 
 // The calendar event's title and description from the event's title and details.
 // No title: the first words of the details become the title; the full details are kept as the description unless they fit in the title.
-// withLine (optional) is added to the description first, e.g. "With: Anna, Ben".
-export function calendarTexts({ title, details, fallback, withLine = '' }) {
+// withTitle (optional, e.g. "with Anna, Ben") is added to the title in brackets if the title stays short enough;
+// otherwise withLine (e.g. "With: Anna, Ben") is added to the description instead.
+const TITLE_ROOM = 60;
+export function calendarTexts({ title, details, fallback, withLine = '', withTitle = '' }) {
   const texts = plainTexts({ title, details, fallback });
-  return { summary: texts.summary, description: [withLine, texts.description].filter(Boolean).join('\n\n') };
+  let { summary } = texts;
+  let line = withLine;
+  if (withTitle) {
+    const joined = `${summary} (${withTitle})`;
+    if (joined.length <= TITLE_ROOM) { summary = joined; line = ''; }
+  }
+  return { summary, description: [line, texts.description].filter(Boolean).join('\n\n') };
 }
 
 function plainTexts({ title, details, fallback }) {
