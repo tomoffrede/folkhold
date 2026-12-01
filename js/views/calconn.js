@@ -7,7 +7,14 @@ import * as settings from '../settings.js';
 import { openModal, confirmModal } from './modal.js';
 
 const $ = (id) => document.getElementById(id);
-export const SERVERS = ['sync.infomaniak.com']; // the relay will only talk to servers on this list
+export const SERVERS = ['sync.infomaniak.com']; // suggested servers; "Other" lets you type your own address
+const OTHER = 'other';
+
+// "https://caldav.example.com/path" or "caldav.example.com" → "caldav.example.com"; null when it is not a server address
+export function cleanHost(text) {
+  const host = String(text || '').trim().toLowerCase().replace(/^https?:\/\//, '').split(/[/?#]/)[0];
+  return /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(host) ? host : null;
+}
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -31,15 +38,19 @@ function render() {
   $('calconn-names').checked = Boolean(connection && connection.includeNames);
 }
 
-// Step-by-step instructions (the ⓘ button)
+// The step-by-step instructions (used in a pop-up from Settings, and as expandable text inside the connect pop-up)
+function helpContent(box) {
+  box.append(make('p', '', strings['calconn.helpIntro']));
+  const list = make('ol', 'calconn-steps');
+  for (let i = 1; i <= 5; i += 1) list.append(make('li', '', strings[`calconn.help${i}`]));
+  box.append(list);
+  box.append(make('p', 'hint', strings['calconn.helpOther']));
+}
+
 function openHelp() {
   const panel = make('div', 'modal-panel calconn-panel');
   panel.append(make('h3', 'modal-title', strings['calconn.helpTitle']));
-  panel.append(make('p', '', strings['calconn.helpIntro']));
-  const list = make('ol', 'calconn-steps');
-  for (let i = 1; i <= 5; i += 1) list.append(make('li', '', strings[`calconn.help${i}`]));
-  panel.append(list);
-  panel.append(make('p', 'hint', strings['calconn.helpOther']));
+  helpContent(panel);
   const actions = make('div', 'modal-actions');
   const close = make('button', 'btn btn-secondary btn-small', strings['calconn.close']);
   close.type = 'button';
@@ -58,16 +69,23 @@ function field(label, input) {
 function openConnect() {
   const panel = make('form', 'modal-panel calconn-panel');
   panel.noValidate = true;
-  const head = make('div', 'time-head');
-  head.append(make('h3', 'modal-title', strings['calconn.caldavTitle']));
-  const info = make('button', 'time-info', 'i');
-  info.type = 'button';
-  info.setAttribute('aria-label', strings['calconn.infoLabel']);
-  info.addEventListener('click', openHelp);
-  head.append(info);
+  const head = make('h3', 'modal-title', strings['calconn.caldavTitle']);
 
   const server = make('select', 'cond-select');
   SERVERS.forEach((host) => server.append(new Option(host, host)));
+  server.append(new Option(strings['calconn.serverOther'], OTHER));
+  const own = make('input');
+  own.type = 'text';
+  own.inputMode = 'url';
+  own.autocomplete = 'off';
+  own.autocapitalize = 'none';
+  own.spellcheck = false;
+  const ownField = field(strings['calconn.serverHost'], own);
+  ownField.hidden = true;
+  server.addEventListener('change', () => {
+    ownField.hidden = server.value !== OTHER;
+    if (!ownField.hidden) own.focus();
+  });
   const user = make('input');
   user.type = 'text';
   user.autocomplete = 'off';
@@ -76,6 +94,18 @@ function openConnect() {
   const pass = make('input');
   pass.type = 'password';
   pass.autocomplete = 'off';
+
+  const info = make('button', 'time-info calconn-i', 'i');
+  info.type = 'button';
+  info.setAttribute('aria-label', strings['calconn.infoLabel']);
+  info.setAttribute('aria-expanded', 'false');
+  const help = make('div', 'calconn-help');
+  help.hidden = true;
+  helpContent(help);
+  info.addEventListener('click', () => {
+    help.hidden = !help.hidden;
+    info.setAttribute('aria-expanded', String(!help.hidden));
+  });
 
   const warning = make('div', 'calconn-warning');
   warning.append(make('strong', '', strings['calconn.warnTitle']), make('p', '', strings['calconn.warn1']), make('p', '', strings['calconn.warn2']), make('p', '', strings['calconn.warn3']));
@@ -93,7 +123,7 @@ function openConnect() {
   const cancel = make('button', 'btn btn-secondary btn-small', strings['settings.tagCancel']);
   cancel.type = 'button';
   actions.append(save, cancel);
-  panel.append(head, field(strings['calconn.server'], server), field(strings['calconn.user'], user), field(strings['calconn.pass'], pass), warning, agreeLabel, error, actions);
+  panel.append(head, field(strings['calconn.server'], server), ownField, field(strings['calconn.user'], user), field(strings['calconn.pass'], pass), info, help, warning, agreeLabel, error, actions);
 
   const dialog = openModal(panel);
   cancel.addEventListener('click', () => dialog.close());
@@ -103,11 +133,13 @@ function openConnect() {
       error.textContent = strings[key];
       error.hidden = false;
     };
+    const host = server.value === OTHER ? cleanHost(own.value) : server.value;
+    if (!host) return fail('calconn.errServer');
     if (!user.value.trim() || !pass.value) return fail('calconn.errFields');
     if (!agree.checked) return fail('calconn.errAgree');
     save.disabled = true;
     try {
-      await settings.set('calendarConnection', { type: 'caldav', server: server.value, username: user.value.trim(), password: pass.value, includeNames: false });
+      await settings.set('calendarConnection', { type: 'caldav', server: host, username: user.value.trim(), password: pass.value, includeNames: false });
       dialog.close();
       render();
     } catch (problem) {

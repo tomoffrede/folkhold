@@ -2529,3 +2529,8 @@ li:has(> .person-pin) > a.person { padding-right: 56px; }
 .calconn-agree { display: flex; gap: var(--space-2); align-items: center; min-height: 44px; }
 .calconn-agree input { width: 22px; height: 22px; flex: none; }
 .calconn-panel input[type="text"], .calconn-panel input[type="password"] { font-size: 16px; }
+.calconn-status-row { margin-bottom: var(--space-2); }
+.calconn-i { align-self: flex-start; flex: none; width: 28px; height: 28px; min-height: 28px; }
+.calconn-help { font-size: 0.9em; }
+.calconn-help p { margin: 0 0 var(--space-1); }
+.calconn-help[hidden] { display: none; }
