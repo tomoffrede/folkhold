@@ -3,6 +3,13 @@
 import * as store from './store.js';
 import { getUsername } from './auth.js';
 
+// The calendar password stays out of the export file (the file may end up anywhere).
+function withoutSecrets(settings) {
+  if (!settings.calendarConnection) return settings;
+  const { password, ...connection } = settings.calendarConnection;
+  return { ...settings, calendarConnection: connection };
+}
+
 export function buildExport() {
   return {
     app: 'Folkhold',
@@ -13,7 +20,7 @@ export function buildExport() {
     notes: store.list('note'),
     events: store.list('event'),
     tags: store.list('tag'),
-    settings: store.list('settings')[0] || {},
+    settings: withoutSecrets(store.list('settings')[0] || {}),
   };
 }
 

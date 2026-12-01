@@ -13,6 +13,7 @@ const DEFAULTS = {
   showPriority: true, // show the priority choice when writing a note
   tourVisits: 0, // how many visits showed the "take the tour" card on Home
   tourDone: false, // the tour was opened or its card dismissed
+  calendarConnection: null, // { type: 'caldav', server, username, password, includeNames } once a calendar is connected
 };
 
 let queue = Promise.resolve(); // saves run one after the other, so the record is never created twice
