@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#FAF5EC">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co https://www.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'self'">
 <title>Folkhold</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
@@ -215,6 +215,7 @@
 <p class="account-line"><strong id="calconn-status"></strong></p>
 <button type="button" class="time-info" id="calconn-info" data-label="calconn.infoLabel">i</button>
 </div>
+<button type="button" class="btn btn-secondary btn-small" id="calconn-google" data-text="calconn.connectGoogle"></button>
 <button type="button" class="btn btn-secondary btn-small" id="calconn-connect" data-text="calconn.connect"></button>
 <button type="button" class="btn btn-secondary btn-small" id="calconn-disconnect" data-text="calconn.disconnect" hidden></button>
 <label class="check" id="calconn-names-row" hidden><input type="checkbox" id="calconn-names"><span data-text="calconn.names"></span></label>

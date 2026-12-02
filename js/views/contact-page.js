@@ -30,6 +30,7 @@ import { primeKeyboard, focusSoon } from '../keyboard.js';
 import { createPicker } from './contact-picker.js';
 import { splitMet } from '../metsplit.js';
 import { openCalendarChooser } from './calendar-add.js';
+import { warmUp } from '../gcal.js';
 import { openMeetup } from './meetup.js';
 
 const $ = (id) => document.getElementById(id);
@@ -415,6 +416,7 @@ function birthdayBlock(birthday) {
   const box = make('input');
   box.type = 'checkbox';
   box.dataset.part = 'birthday-cal';
+  box.addEventListener('change', () => box.checked && warmUp());
   tick.append(box, make('span', '', strings['cal.tick']));
   block.append(tick);
   return block;

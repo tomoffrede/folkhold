@@ -123,6 +123,25 @@ export function buildIcs({ id, info, summary, description, times }) {
   return `${lines.map(fold).join('\r\n')}\r\n`;
 }
 
+// The event as the Google Calendar API wants it (whole days, or local clock times with the time zone).
+export function googleEventBody({ info, summary, description, times }) {
+  const w = when(info, times);
+  const day = (c) => `${c.slice(0, 4)}-${c.slice(4, 6)}-${c.slice(6, 8)}`;
+  const clock = (c) => `${day(c)}T${c.slice(9, 11)}:${c.slice(11, 13)}:00`;
+  const body = { summary };
+  if (description) body.description = description;
+  if (w.allDay) {
+    body.start = { date: day(w.start) };
+    body.end = { date: day(w.end) };
+  } else {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    body.start = { dateTime: clock(w.start), timeZone };
+    body.end = { dateTime: clock(w.end), timeZone };
+  }
+  if (info.yearly) body.recurrence = ['RRULE:FREQ=YEARLY'];
+  return body;
+}
+
 export function googleUrl({ info, summary, description, times }) {
   const w = when(info, times);
   const params = new URLSearchParams({ action: 'TEMPLATE', text: summary, dates: `${w.start}/${w.end}` });

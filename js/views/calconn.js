@@ -5,6 +5,7 @@
 import { strings, t } from '../strings.js';
 import * as settings from '../settings.js';
 import { openModal, confirmModal } from './modal.js';
+import * as gcal from '../gcal.js';
 
 const $ = (id) => document.getElementById(id);
 export const SERVERS = ['sync.infomaniak.com']; // suggested servers; "Other" lets you type your own address
@@ -29,17 +30,30 @@ export function getConnection() {
 
 function render() {
   const connection = getConnection();
-  $('calconn-status').textContent = connection
-    ? t('calconn.connected', { user: connection.username })
-    : strings['calconn.none'];
+  const google = Boolean(connection && connection.type === 'google');
+  $('calconn-status').textContent = !connection
+    ? strings['calconn.none']
+    : google
+      ? strings['calconn.connectedGoogle']
+      : t('calconn.connected', { user: connection.username });
   $('calconn-connect').hidden = Boolean(connection);
+  $('calconn-google').hidden = Boolean(connection);
   $('calconn-disconnect').hidden = !connection;
-  $('calconn-names-row').hidden = !connection;
+  $('calconn-names-row').hidden = !connection || google; // contact names always go with a Google event: it is sent straight to Google
   $('calconn-names').checked = Boolean(connection && connection.includeNames);
+  if (google) gcal.preload().catch(() => {});
 }
 
 // The step-by-step instructions (used in a pop-up from Settings, and as expandable text inside the connect pop-up)
-function helpContent(box) {
+function helpContent(box, type = 'caldav') {
+  if (type === 'google') {
+    box.append(make('p', '', strings['calconn.googleIntro']));
+    const list = make('ol', 'calconn-steps');
+    for (let i = 1; i <= 4; i += 1) list.append(make('li', '', strings[`calconn.googleHelp${i}`]));
+    box.append(list);
+    box.append(make('p', 'hint', strings['calconn.googleHelp5']));
+    return;
+  }
   box.append(make('p', '', strings['calconn.helpIntro']));
   const list = make('ol', 'calconn-steps');
   for (let i = 1; i <= 5; i += 1) list.append(make('li', '', strings[`calconn.help${i}`]));
@@ -50,6 +64,9 @@ function helpContent(box) {
 function openHelp() {
   const panel = make('div', 'modal-panel calconn-panel');
   panel.append(make('h3', 'modal-title', strings['calconn.helpTitle']));
+  panel.append(make('h4', 'group-title', strings['calconn.googleName']));
+  helpContent(panel, 'google');
+  panel.append(make('h4', 'group-title', strings['calconn.caldavName']));
   helpContent(panel);
   const actions = make('div', 'modal-actions');
   const close = make('button', 'btn btn-secondary btn-small', strings['calconn.close']);
@@ -151,15 +168,61 @@ function openConnect() {
   user.focus();
 }
 
+function openGoogle() {
+  gcal.preload().catch(() => {}); // the sign-in window may only be opened straight from a tap, so the script is loaded first
+  const panel = make('div', 'modal-panel calconn-panel');
+  const info = make('button', 'time-info calconn-i', 'i');
+  info.type = 'button';
+  info.setAttribute('aria-label', strings['calconn.infoLabel']);
+  info.setAttribute('aria-expanded', 'false');
+  const help = make('div', 'calconn-help');
+  help.hidden = true;
+  helpContent(help, 'google');
+  info.addEventListener('click', () => {
+    help.hidden = !help.hidden;
+    info.setAttribute('aria-expanded', String(!help.hidden));
+  });
+  const note = make('div', 'calconn-warning');
+  note.append(make('strong', '', strings['calconn.googleNoteTitle']), make('p', '', strings['calconn.googleNote1']), make('p', '', strings['calconn.googleNote2']), make('p', '', strings['calconn.googleNote3']));
+  const error = make('p', 'form-error');
+  error.setAttribute('role', 'alert');
+  error.hidden = true;
+  const actions = make('div', 'modal-actions');
+  const connect = make('button', 'btn btn-primary btn-small', strings['calconn.googleSignIn']);
+  connect.type = 'button';
+  const cancel = make('button', 'btn btn-secondary btn-small', strings['settings.tagCancel']);
+  cancel.type = 'button';
+  actions.append(connect, cancel);
+  panel.append(make('h3', 'modal-title', strings['calconn.googleTitle']), info, help, note, error, actions);
+  const dialog = openModal(panel);
+  cancel.addEventListener('click', () => dialog.close());
+  connect.addEventListener('click', async () => {
+    error.hidden = true;
+    connect.disabled = true;
+    try {
+      await gcal.connect();
+      dialog.close();
+      render();
+    } catch (problem) {
+      connect.disabled = false;
+      error.textContent = strings[problem.code === 'popup_closed' || problem.code === 'access_denied' ? 'calconn.errGoogleClosed' : 'calconn.errGoogle'];
+      error.hidden = false;
+    }
+  });
+}
+
 async function disconnect() {
-  const yes = await confirmModal({ text: strings['calconn.disconnectAsk'], yes: strings['calconn.disconnect'], no: strings['settings.tagCancel'] });
+  const google = Boolean(getConnection() && getConnection().type === 'google');
+  const yes = await confirmModal({ text: strings[google ? 'calconn.disconnectAskGoogle' : 'calconn.disconnectAsk'], yes: strings['calconn.disconnect'], no: strings['settings.tagCancel'] });
   if (!yes) return;
+  if (google) gcal.disconnect();
   await settings.set('calendarConnection', null);
   render();
 }
 
 export function initCalendarConnection() {
   $('calconn-connect').addEventListener('click', openConnect);
+  $('calconn-google').addEventListener('click', openGoogle);
   $('calconn-disconnect').addEventListener('click', disconnect);
   $('calconn-info').addEventListener('click', openHelp);
   $('calconn-names').addEventListener('change', async (event) => {

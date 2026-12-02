@@ -2534,3 +2534,4 @@ li:has(> .person-pin) > a.person { padding-right: 56px; }
 .calconn-help { font-size: 0.9em; }
 .calconn-help p { margin: 0 0 var(--space-1); }
 .calconn-help[hidden] { display: none; }
+#calconn-connect, #calconn-google, #calconn-disconnect { margin-right: var(--space-2); margin-bottom: var(--space-2); }

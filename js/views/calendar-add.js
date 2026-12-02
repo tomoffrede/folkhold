@@ -5,6 +5,8 @@ import { strings } from '../strings.js';
 import { calendarInfo, calendarTexts, buildIcs, googleUrl, sendFile } from '../calendar.js';
 import { resolveTimes, formatTime } from '../times.js';
 import { openModal } from './modal.js';
+import { showToast } from './toast.js';
+import { isConnected, addEvent, removeEntry, warmUp } from '../gcal.js';
 import { t } from '../strings.js';
 
 function make(tag, className, text) {
@@ -15,12 +17,24 @@ function make(tag, className, text) {
 }
 
 // values: { title, details, date, repeat }. Returns when the pop-up is closed.
-export function openCalendarChooser({ id, values, fallback, names = [] }) {
+export function openCalendarChooser({ id, values, fallback, names = [], direct = true }) {
+  const connected = isConnected();
   const withLine = names.length ? t('cal.with', { names: names.join(', ') }) : ''; // "With: Anna, Ben"
   const info = calendarInfo(values.date, values.repeat);
   if (!info) return Promise.resolve();
   const withTitle = names.length ? t('cal.withTitle', { names: names.join(', ') }) : ''; // "with Anna, Ben"
   const texts = calendarTexts({ title: values.title, details: values.details, fallback, withLine, withTitle });
+  // With a connected calendar the event is added at once (no pop-up). If that fails, the pop-up opens as usual.
+  const addNow = async (times) => {
+    const entry = await addEvent({ id, info, times, ...texts });
+    showToast(strings['cal.added'], 8000, { label: strings['cal.undo'], run: () => removeEntry(entry).catch(() => {}) });
+  };
+  if (direct && connected) {
+    return addNow(null).catch(() => {
+      showToast(strings['cal.addFailed']);
+      return openCalendarChooser({ id, values, fallback, names, direct: false });
+    });
+  }
   return new Promise((resolve) => {
     // iPhone Safari cancels a file download that has only just started if the page changes at the same moment
     // (which happens when this pop-up was opened by saving a new event), so the caller waits a moment after a download.
@@ -90,24 +104,35 @@ export function openCalendarChooser({ id, values, fallback, names = [] }) {
       panel.append(timeBox);
     }
     const choices = [
-      ['cal.app', 'btn btn-primary', (times) => {
+      ...(connected ? [['cal.direct', 'btn btn-primary', (times) => addNow(times)]] : []),
+      ['cal.app', connected ? 'btn btn-secondary' : 'btn btn-primary', (times) => {
         slow = true; // see below
         sendFile(buildIcs({ id, info, times, ...texts }), texts.summary);
       }],
       ['cal.google', 'btn btn-secondary', (times) => window.open(googleUrl({ info, times, ...texts }), '_blank', 'noopener')],
     ];
     let dialog;
+    const problem = make('p', 'form-error');
+    problem.setAttribute('role', 'alert');
+    problem.hidden = true;
     for (const [key, className, action] of choices) {
       const button = make('button', `${className} btn-small`, strings[key]);
       button.type = 'button';
       button.addEventListener('click', async () => {
         const times = readTimes();
         if (times.error) return; // the message under the time fields says what to fix
-        await action(times);
+        try {
+          await action(times);
+        } catch {
+          problem.textContent = strings['cal.addFailed'];
+          problem.hidden = false;
+          return;
+        }
         dialog.close();
       });
       panel.append(button);
     }
+    panel.append(problem);
     const cancel = make('button', 'link', strings['cal.cancel']);
     cancel.type = 'button';
     cancel.addEventListener('click', () => dialog.close());
@@ -122,7 +147,7 @@ export function calendarButton({ getId, getValues, getFallback, getNames = () =>
   const button = make('button', 'btn btn-secondary btn-small', strings['cal.add']);
   button.type = 'button';
   const hint = make('p', 'hint', strings['cal.needDay']);
-  button.addEventListener('click', () => openCalendarChooser({ id: getId(), values: getValues(), fallback: getFallback(), names: getNames() }));
+  button.addEventListener('click', () => openCalendarChooser({ id: getId(), values: getValues(), fallback: getFallback(), names: getNames(), direct: false }));
   wrap.append(button, hint);
   const refresh = () => {
     const ok = Boolean(calendarInfo(getValues().date, getValues().repeat));
@@ -138,6 +163,7 @@ export function calendarTick({ getValues }) {
   const label = make('label', 'check calendar-tick');
   const box = make('input');
   box.type = 'checkbox';
+  box.addEventListener('change', () => box.checked && warmUp());
   label.append(box, make('span', '', strings['cal.tick']));
   const hint = make('p', 'hint', strings['cal.needDay']);
   const wrap = make('div', 'calendar-add');
