@@ -4,7 +4,7 @@
 // The sign-in token lasts about an hour and is only kept in memory.
 
 import * as settings from './settings.js';
-import { googleEventBody } from './calendar.js';
+import { googleEventBody, entryId } from './calendar.js';
 
 const CLIENT_ID = '1034482325220-5d2vg45895ar1erhlad456hsvs24fsir.apps.googleusercontent.com';
 const SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
@@ -99,14 +99,9 @@ export function disconnect() {
   token = null;
 }
 
-// Google event ids: only the letters a–v and digits. This is the hex form of the text, so the same event always gets the same id.
-function eventId(id) {
-  return Array.from(new TextEncoder().encode(String(id))).map((byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 // Adds (or, if it is there already, updates) the event. Returns what is needed to remove it again.
 export async function addEvent({ id, info, times, summary, description }) {
-  const body = { ...googleEventBody({ info, times, summary, description }), id: eventId(id || crypto.randomUUID()) };
+  const body = { ...googleEventBody({ info, times, summary, description }), id: entryId(id || crypto.randomUUID()) };
   let calendarId = settings.get('calendarConnection').calendarId;
   const send = async () => {
     try {

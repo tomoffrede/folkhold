@@ -102,6 +102,11 @@ function when(info, times) {
   return { allDay: false, start: `${compact(info.start)}T${clock(times.start)}`, end: `${compact(endDay)}T${clock(times.end)}` };
 }
 
+// A file/entry name for the event that is safe in calendar servers: the hex form of its id (so the same event always gets the same name).
+export function entryId(id) {
+  return Array.from(new TextEncoder().encode(String(id))).map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 export function buildIcs({ id, info, summary, description, times }) {
   const w = when(info, times);
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');

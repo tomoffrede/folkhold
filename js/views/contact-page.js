@@ -30,7 +30,7 @@ import { primeKeyboard, focusSoon } from '../keyboard.js';
 import { createPicker } from './contact-picker.js';
 import { splitMet } from '../metsplit.js';
 import { openCalendarChooser } from './calendar-add.js';
-import { warmUp } from '../gcal.js';
+import { warmUp } from '../calprovider.js';
 import { openMeetup } from './meetup.js';
 
 const $ = (id) => document.getElementById(id);

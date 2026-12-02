@@ -6,6 +6,7 @@ import { strings, t } from '../strings.js';
 import * as settings from '../settings.js';
 import { openModal, confirmModal } from './modal.js';
 import * as gcal from '../gcal.js';
+import * as caldav from '../caldav.js';
 
 const $ = (id) => document.getElementById(id);
 export const SERVERS = ['sync.infomaniak.com']; // suggested servers; "Other" lets you type your own address
@@ -112,6 +113,9 @@ function openConnect() {
   pass.type = 'password';
   pass.autocomplete = 'off';
 
+  const choose = make('select', 'cond-select');
+  const chooseField = field(strings['calconn.calendarLabel'], choose);
+  chooseField.hidden = true;
   const info = make('button', 'time-info calconn-i', 'i');
   info.type = 'button';
   info.setAttribute('aria-label', strings['calconn.infoLabel']);
@@ -140,7 +144,7 @@ function openConnect() {
   const cancel = make('button', 'btn btn-secondary btn-small', strings['settings.tagCancel']);
   cancel.type = 'button';
   actions.append(save, cancel);
-  panel.append(head, field(strings['calconn.server'], server), ownField, field(strings['calconn.user'], user), field(strings['calconn.pass'], pass), info, help, warning, agreeLabel, error, actions);
+  panel.append(head, field(strings['calconn.server'], server), ownField, field(strings['calconn.user'], user), field(strings['calconn.pass'], pass), chooseField, info, help, warning, agreeLabel, error, actions);
 
   const dialog = openModal(panel);
   cancel.addEventListener('click', () => dialog.close());
@@ -156,15 +160,31 @@ function openConnect() {
     if (!agree.checked) return fail('calconn.errAgree');
     save.disabled = true;
     try {
-      await settings.set('calendarConnection', { type: 'caldav', server: host, username: user.value.trim(), password: pass.value, includeNames: false });
+      const credentials = { server: host, username: user.value.trim(), password: pass.value };
+      let calendar = chooseField.hidden ? null : choose.value;
+      let calendarName = chooseField.hidden ? '' : choose.selectedOptions[0].textContent;
+      if (!calendar) {
+        const found = await caldav.discover(credentials); // also checks the login
+        if (found.length > 1) {
+          choose.replaceChildren(...found.map((item) => new Option(item.name, item.path)));
+          chooseField.hidden = false;
+          save.disabled = false;
+          return fail('calconn.errChoose');
+        }
+        [{ path: calendar, name: calendarName }] = found;
+      }
+      await caldav.test(credentials, calendar); // adds and removes a tiny test entry
+      await settings.set('calendarConnection', { type: 'caldav', ...credentials, calendar, calendarName, includeNames: false });
       dialog.close();
       render();
     } catch (problem) {
       save.disabled = false;
-      error.textContent = problem.message;
+      const known = ['login', 'unreachable', 'no_calendar', 'host', 'relay_missing', 'auth'];
+      error.textContent = known.includes(problem.code) ? strings[`calconn.err_${problem.code}`] : strings['calconn.errFailed'];
       error.hidden = false;
     }
   });
+  for (const input of [user, pass, own]) input.addEventListener('input', () => (chooseField.hidden = true)); // another login: look for the calendars again
   user.focus();
 }
 

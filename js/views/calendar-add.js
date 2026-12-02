@@ -6,7 +6,7 @@ import { calendarInfo, calendarTexts, buildIcs, googleUrl, sendFile } from '../c
 import { resolveTimes, formatTime } from '../times.js';
 import { openModal } from './modal.js';
 import { showToast } from './toast.js';
-import { isConnected, addEvent, removeEntry, warmUp } from '../gcal.js';
+import { isConnected, connection, addEvent, removeEntry, warmUp } from '../calprovider.js';
 import { t } from '../strings.js';
 
 function make(tag, className, text) {
@@ -19,6 +19,8 @@ function make(tag, className, text) {
 // values: { title, details, date, repeat }. Returns when the pop-up is closed.
 export function openCalendarChooser({ id, values, fallback, names = [], direct = true }) {
   const connected = isConnected();
+  // contact names go to a kSuite / CalDAV calendar (through the relay) only if switched on in Settings
+  if (connected && connection().type === 'caldav' && !connection().includeNames) names = [];
   const withLine = names.length ? t('cal.with', { names: names.join(', ') }) : ''; // "With: Anna, Ben"
   const info = calendarInfo(values.date, values.repeat);
   if (!info) return Promise.resolve();
