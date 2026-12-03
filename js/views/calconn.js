@@ -7,6 +7,7 @@ import * as settings from '../settings.js';
 import { openModal, confirmModal } from './modal.js';
 import * as gcal from '../gcal.js';
 import * as caldav from '../caldav.js';
+import { showToast } from './toast.js';
 
 const $ = (id) => document.getElementById(id);
 export const SERVERS = ['sync.infomaniak.com']; // suggested servers; "Other" lets you type your own address
@@ -262,4 +263,5 @@ export function initCalendarConnection() {
   });
   render();
   document.addEventListener('folkhold:data', render);
+  document.addEventListener('folkhold:calendar-problem', () => showToast(strings['cal.syncFailed'], 8000));
 }

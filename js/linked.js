@@ -33,7 +33,10 @@ export async function saveEdit(type, item, managed, values, originId, appliedIds
   const left = others.filter((id) => !appliedIds.includes(id));
 
   // The copy is made first, so nothing can be lost if the second step fails.
-  if (left.length) await store.add(type, { ...fieldsOf(item), contactIds: left });
+  if (left.length) {
+    const { calendar, ...copy } = fieldsOf(item); // the copy is a new item: it is not in the calendar
+    await store.add(type, { ...copy, contactIds: left });
+  }
 
   const fields = fieldsOf(item);
   managed.forEach((key) => delete fields[key]);

@@ -4,6 +4,7 @@
 import * as store from './store.js';
 import * as linked from './linked.js';
 import { sortEvents, yearlyDate } from './dates.js';
+import { entryFor, removeEntry } from './calprovider.js';
 
 const MANAGED = ['title', 'details', 'date', 'repeat', 'kind'];
 
@@ -35,14 +36,40 @@ export function addContacts(id, contactIds) {
   return linked.addContacts('event', id, contactIds);
 }
 
-export function removeFromContacts(event, contactIds) {
-  return linked.removeFromContacts('event', event, contactIds);
+// An event that was added to the connected calendar carries "calendar: { type, times }". When the event goes, its entry goes too.
+export function problemWithCalendar() {
+  document.dispatchEvent(new CustomEvent('folkhold:calendar-problem'));
 }
 
-export function removeEverywhere(event) {
-  return store.remove('event', event.id);
+async function dropEntry(event) {
+  const mark = event && event.calendar;
+  const entry = mark && entryFor(event.id, mark.type);
+  if (!entry) return;
+  try {
+    await removeEntry(entry);
+  } catch {
+    problemWithCalendar();
+  }
 }
 
-export function detachContact(contactId) {
-  return linked.detachContact('event', contactId);
+// Remembers (or, with null, forgets) that the event is in the connected calendar, with its times.
+export async function markCalendar(id, value) {
+  const event = store.get('event', id);
+  if (!event) return;
+  const { id: _id, calendar: _old, ...fields } = event;
+  await store.update('event', id, value ? { ...fields, calendar: { type: value.type, ...(value.times ? { times: value.times } : {}) } } : fields);
+}
+
+export async function removeFromContacts(event, contactIds) {
+  await linked.removeFromContacts('event', event, contactIds);
+  if (!store.get('event', event.id)) await dropEntry(event);
+}
+
+export async function removeEverywhere(event) {
+  await store.remove('event', event.id);
+  await dropEntry(event);
+}
+
+export async function detachContact(contactId) {
+  for (const event of linked.listOf('event', contactId)) await removeFromContacts(event, [contactId]);
 }

@@ -20,7 +20,8 @@ import { formatDate } from '../dates.js';
 import { showToast } from './toast.js';
 import { openModal, confirmModal } from './modal.js';
 import { primeKeyboard, focusSoon } from '../keyboard.js';
-import { calendarButton, calendarTick, openCalendarChooser } from './calendar-add.js';
+import { calendarButton, calendarTick, openCalendarChooser, updateEntry } from './calendar-add.js';
+import { connection } from '../calprovider.js';
 
 const $ = (id) => document.getElementById(id);
 const ID = '([0-9a-f-]+)';
@@ -65,6 +66,11 @@ function parseRoute() {
   match = location.hash.match(new RegExp(`^#/(note|event)/${ID}/${ID}$`, 'i'));
   if (match) return { kind: match[1].toLowerCase(), mode: 'edit', itemId: match[2], contactId: match[3] };
   return null;
+}
+
+// Remembers that an event is (or, with entry = null, no longer is) in the connected calendar, so later edits and deletes follow it there.
+function remember(eventId, entry, times) {
+  return events.markCalendar(eventId, entry ? { type: entry.type, times: times && times.start ? times : null } : null);
 }
 
 // The page an event or note was opened from, when that was Home, Upcoming or the Contacts list (search results): "Back" and the end of saving go there.
@@ -233,7 +239,7 @@ function buildNew(page, route) {
       if (contactIds.length === 1 && (await moveBirthday(route, values, store.get('contact', contactIds[0]), null))) return;
       const newId = await kind.api.create({ ...kind.pick(values), contactIds });
       clearDraft(name);
-      if (tick && tick.checked()) await openCalendarChooser({ id: newId, values: kind.pick(values), fallback: calendarFallback(contactIds), names: calendarNames(contactIds), times: tick.times() });
+      if (tick && tick.checked()) await openCalendarChooser({ id: newId, values: kind.pick(values), fallback: calendarFallback(contactIds), names: calendarNames(contactIds), times: tick.times(), onEntry: (entry, times) => remember(newId, entry, times) });
       const target = `#/contact/${preselected[0] || contactIds[0]}`;
       leave(origin === `${target}/edit` ? origin : target); // from a contact's edit page: back to it
     }),
@@ -260,6 +266,18 @@ function buildEdit(page, route, note, contact) {
 
   const original = kind.pick(note);
   const isChanged = (values) => JSON.stringify(kind.pick(values)) !== JSON.stringify(original);
+
+  // An event that was added to the connected calendar is updated there too.
+  const syncEntry = async (changes, contactIds) => {
+    if (route.kind !== 'event') return;
+    const mark = (events.get(note.id) || {}).calendar;
+    if (!mark || !connection() || connection().type !== mark.type) return;
+    try {
+      await updateEntry({ id: note.id, values: kind.pick(changes), fallback: calendarFallback(contactIds), names: calendarNames(contactIds), times: mark.times || null });
+    } catch {
+      events.problemWithCalendar();
+    }
+  };
 
   const keepDraft = () => {
     clearTimeout(draftTimer);
@@ -291,7 +309,7 @@ function buildEdit(page, route, note, contact) {
   formWrap.append(picker.element);
   const promptWrap = make('div');
   promptWrap.hidden = true;
-  if (route.kind === 'event') calendar = calendarButton({ getId: () => note.id, getValues: () => fields.get(), getFallback: () => calendarFallback([route.contactId, ...(note.contactIds || [])]), getNames: () => calendarNames([route.contactId, ...(note.contactIds || [])]) });
+  if (route.kind === 'event') calendar = calendarButton({ getId: () => note.id, getValues: () => fields.get(), getFallback: () => calendarFallback([route.contactId, ...(note.contactIds || [])]), getNames: () => calendarNames([route.contactId, ...(note.contactIds || [])]), onEntry: (entry, times) => remember(note.id, entry, times) });
   formWrap.append(fields.element, ...(calendar ? [calendar.element] : []), error, save, buildDelete({ route, note, contact, others, error, formWrap, promptWrap }));
   page.append(formWrap, promptWrap);
 
@@ -307,6 +325,7 @@ function buildEdit(page, route, note, contact) {
       if (others.length === 0) {
         if (await moveBirthday(route, changes, contact, note)) return;
         await kind.api.saveEdit(note, kind.pick(changes), route.contactId, []);
+        await syncEntry(changes, [route.contactId]);
         await addMore();
         return finish(route);
       }
@@ -319,6 +338,7 @@ function buildEdit(page, route, note, contact) {
         others,
         onConfirm: async (applied) => {
           await kind.api.saveEdit(note, kind.pick(changes), route.contactId, applied);
+          await syncEntry(changes, [route.contactId, ...applied]);
           await addMore();
           finish(route);
         },

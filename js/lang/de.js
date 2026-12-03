@@ -567,6 +567,7 @@ export default {
   'cal.added': "Zu deinem Kalender hinzugefügt",
   'cal.undo': "Rückgängig",
   'cal.addFailed': "Konnte nicht automatisch hinzugefügt werden. Wähle einen anderen Weg:",
+  'cal.syncFailed': "Der Kalender konnte nicht aktualisiert werden. Der Eintrag dort muss eventuell von Hand geändert oder entfernt werden.",
   'calconn.connectGoogle': "Google Kalender verbinden",
   'calconn.connectedGoogle': "Verbunden: Google Kalender",
   'calconn.googleTitle': "Google Kalender verbinden",

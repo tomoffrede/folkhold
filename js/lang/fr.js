@@ -567,6 +567,7 @@ export default {
   'cal.added': "Ajouté à ton calendrier",
   'cal.undo': "Annuler",
   'cal.addFailed': "Impossible de l'ajouter automatiquement. Choisis une autre méthode :",
+  'cal.syncFailed': "Impossible de mettre à jour ton calendrier. L'entrée devra peut-être y être modifiée ou supprimée à la main.",
   'calconn.connectGoogle': "Connecter Google Agenda",
   'calconn.connectedGoogle': "Connecté : Google Agenda",
   'calconn.googleTitle': "Connecter Google Agenda",

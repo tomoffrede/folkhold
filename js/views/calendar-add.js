@@ -77,24 +77,46 @@ export function buildTimeBox() {
 }
 
 // values: { title, details, date, repeat }. Returns when the pop-up is closed.
-export function openCalendarChooser({ id, values, fallback, names = [], direct = true, times = null }) {
-  const connected = isConnected();
+// The calendar day(s) and the entry's title/description for an event.
+function prepare({ values, fallback, names }) {
   // contact names go to a kSuite / CalDAV calendar (through the relay) only if switched on in Settings
-  if (connected && connection().type === 'caldav' && !connection().includeNames) names = [];
-  const withLine = names.length ? t('cal.with', { names: names.join(', ') }) : ''; // "With: Anna, Ben"
+  const hidden = isConnected() && connection().type === 'caldav' && !connection().includeNames;
+  const shown = hidden ? [] : names;
+  const withLine = shown.length ? t('cal.with', { names: shown.join(', ') }) : ''; // "With: Anna, Ben"
+  const withTitle = shown.length ? t('cal.withTitle', { names: shown.join(', ') }) : ''; // "with Anna, Ben"
   const info = calendarInfo(values.date, values.repeat);
+  return { info, texts: info ? calendarTexts({ title: values.title, details: values.details, fallback, withLine, withTitle }) : null };
+}
+
+// Brings the calendar entry of an event that was added before up to date (after the event was edited). Same entry, so it is replaced.
+export async function updateEntry({ id, values, fallback, names = [], times = null }) {
+  if (!isConnected()) return null;
+  const { info, texts } = prepare({ values, fallback, names });
+  if (!info) return null;
+  return addEvent({ id, info, times: info.start === info.end ? times : null, ...texts });
+}
+
+// onEntry(entry, times) is called when the event was added to the connected calendar (and onEntry(null) when that was undone).
+export function openCalendarChooser({ id, values, fallback, names = [], direct = true, times = null, onEntry = null }) {
+  const connected = isConnected();
+  const { info, texts } = prepare({ values, fallback, names });
   if (!info) return Promise.resolve();
-  const withTitle = names.length ? t('cal.withTitle', { names: names.join(', ') }) : ''; // "with Anna, Ben"
-  const texts = calendarTexts({ title: values.title, details: values.details, fallback, withLine, withTitle });
   // With a connected calendar the event is added at once (no pop-up). If that fails, the pop-up opens as usual.
   const addNow = async (times) => {
     const entry = await addEvent({ id, info, times, ...texts });
-    showToast(strings['cal.added'], 8000, { label: strings['cal.undo'], run: () => removeEntry(entry).catch(() => {}) });
+    if (onEntry) await onEntry(entry, times);
+    showToast(strings['cal.added'], 8000, {
+      label: strings['cal.undo'],
+      run: () => {
+        removeEntry(entry).catch(() => {});
+        if (onEntry) onEntry(null);
+      },
+    });
   };
   if (direct && connected) {
     return addNow(times).catch(() => {
       showToast(strings['cal.addFailed']);
-      return openCalendarChooser({ id, values, fallback, names, direct: false });
+      return openCalendarChooser({ id, values, fallback, names, direct: false, onEntry });
     });
   }
   return new Promise((resolve) => {
@@ -151,12 +173,12 @@ export function openCalendarChooser({ id, values, fallback, names = [], direct =
 }
 
 // The button on an existing event. getValues() gives the current { title, details, date, repeat }.
-export function calendarButton({ getId, getValues, getFallback, getNames = () => [] }) {
+export function calendarButton({ getId, getValues, getFallback, getNames = () => [], onEntry = null }) {
   const wrap = make('div', 'calendar-add');
   const button = make('button', 'btn btn-secondary btn-small', strings['cal.add']);
   button.type = 'button';
   const hint = make('p', 'hint', strings['cal.needDay']);
-  button.addEventListener('click', () => openCalendarChooser({ id: getId(), values: getValues(), fallback: getFallback(), names: getNames(), direct: false }));
+  button.addEventListener('click', () => openCalendarChooser({ id: getId(), values: getValues(), fallback: getFallback(), names: getNames(), direct: false, onEntry }));
   wrap.append(button, hint);
   const refresh = () => {
     const ok = Boolean(calendarInfo(getValues().date, getValues().repeat));

@@ -4,6 +4,7 @@
 import * as settings from './settings.js';
 import * as gcal from './gcal.js';
 import * as caldav from './caldav.js';
+import { entryId } from './calendar.js';
 
 export const connection = () => settings.get('calendarConnection') || null;
 export const isConnected = () => Boolean(connection());
@@ -23,4 +24,11 @@ export async function addEvent(args) {
 
 export function removeEntry(entry) {
   return entry.type === 'caldav' ? caldav.removeEntry(entry) : gcal.removeEntry(entry);
+}
+
+// The calendar entry of an event added earlier (the entry's name comes from the event's id), if the connected calendar is still of the kind it was added to.
+export function entryFor(eventId, type) {
+  const c = connection();
+  if (!c || c.type !== type) return null;
+  return c.type === 'caldav' ? { type: 'caldav', calendar: c.calendar, uid: entryId(eventId) } : { type: 'google', calendarId: c.calendarId, id: entryId(eventId) };
 }

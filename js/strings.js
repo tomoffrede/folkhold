@@ -563,6 +563,7 @@ export const strings = {
   'cal.added': "Added to your calendar",
   'cal.undo': "Undo",
   'cal.addFailed': "Couldn't add it automatically. Choose another way:",
+  'cal.syncFailed': "Couldn't update your calendar. The entry there may need to be changed or removed by hand.",
   'calconn.connectGoogle': "Connect Google Calendar",
   'calconn.connectedGoogle': "Connected: Google Calendar",
   'calconn.googleTitle': "Connect Google Calendar",
