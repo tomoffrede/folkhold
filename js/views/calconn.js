@@ -114,8 +114,10 @@ function openConnect() {
   pass.autocomplete = 'off';
 
   const choose = make('select', 'cond-select');
-  const chooseField = field(strings['calconn.calendarLabel'], choose);
+  const chooseField = make('div', 'calconn-choose');
+  chooseField.append(make('p', 'calconn-note', strings['calconn.errChoose']), field(strings['calconn.calendarLabel'], choose));
   chooseField.hidden = true;
+  let foundFor = ''; // which login the calendar list belongs to
   const info = make('button', 'time-info calconn-i', 'i');
   info.type = 'button';
   info.setAttribute('aria-label', strings['calconn.infoLabel']);
@@ -159,19 +161,27 @@ function openConnect() {
     if (!user.value.trim() || !pass.value) return fail('calconn.errFields');
     if (!agree.checked) return fail('calconn.errAgree');
     save.disabled = true;
+    error.hidden = true;
     try {
       const credentials = { server: host, username: user.value.trim(), password: pass.value };
-      let calendar = chooseField.hidden ? null : choose.value;
-      let calendarName = chooseField.hidden ? '' : choose.selectedOptions[0].textContent;
-      if (!calendar) {
+      const key = JSON.stringify(credentials);
+      let calendar;
+      let calendarName;
+      if (chooseField.hidden || foundFor !== key) {
+        chooseField.hidden = true;
         const found = await caldav.discover(credentials); // also checks the login
         if (found.length > 1) {
+          // several calendars: the first one (usually the main one) is already selected; one more tap on Connect uses it
           choose.replaceChildren(...found.map((item) => new Option(item.name, item.path)));
           chooseField.hidden = false;
+          foundFor = key;
           save.disabled = false;
-          return fail('calconn.errChoose');
+          return;
         }
         [{ path: calendar, name: calendarName }] = found;
+      } else {
+        calendar = choose.value;
+        calendarName = choose.selectedOptions[0].textContent;
       }
       await caldav.test(credentials, calendar); // adds and removes a tiny test entry
       await settings.set('calendarConnection', { type: 'caldav', ...credentials, calendar, calendarName, includeNames: false });
@@ -184,7 +194,6 @@ function openConnect() {
       error.hidden = false;
     }
   });
-  for (const input of [user, pass, own]) input.addEventListener('input', () => (chooseField.hidden = true)); // another login: look for the calendars again
   user.focus();
 }
 

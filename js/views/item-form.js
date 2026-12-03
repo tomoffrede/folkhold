@@ -228,11 +228,12 @@ function buildNew(page, route) {
       if (contactIds.length === 0) return showError(error, strings['note.errNoContact']);
       const mistake = kind.problem(values);
       if (mistake) return showError(error, mistake);
+      if (tick && tick.checked() && tick.problem()) return showError(error, tick.problem());
       clearTimeout(draftTimer);
       if (contactIds.length === 1 && (await moveBirthday(route, values, store.get('contact', contactIds[0]), null))) return;
       const newId = await kind.api.create({ ...kind.pick(values), contactIds });
       clearDraft(name);
-      if (tick && tick.checked()) await openCalendarChooser({ id: newId, values: kind.pick(values), fallback: calendarFallback(contactIds), names: calendarNames(contactIds) });
+      if (tick && tick.checked()) await openCalendarChooser({ id: newId, values: kind.pick(values), fallback: calendarFallback(contactIds), names: calendarNames(contactIds), times: tick.times() });
       const target = `#/contact/${preselected[0] || contactIds[0]}`;
       leave(origin === `${target}/edit` ? origin : target); // from a contact's edit page: back to it
     }),

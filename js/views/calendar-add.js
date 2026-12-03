@@ -16,8 +16,68 @@ function make(tag, className, text) {
   return node;
 }
 
+// The optional time of day (start and end fields with a help button). Returns { element, read }; read() gives the resolved times.
+export function buildTimeBox() {
+  const head = make('div', 'time-head');
+  head.append(make('span', 'time-title', strings['cal.timeLabel']));
+  const infoButton = make('button', 'time-info', 'i');
+  infoButton.type = 'button';
+  infoButton.setAttribute('aria-label', strings['cal.timeInfoLabel']);
+  infoButton.setAttribute('aria-expanded', 'false');
+  const help = make('div', 'time-help');
+  help.hidden = true;
+  for (const line of strings['cal.timeHelp'].split('\n')) help.append(make('p', '', line));
+  infoButton.addEventListener('click', () => {
+    help.hidden = !help.hidden;
+    infoButton.setAttribute('aria-expanded', String(!help.hidden));
+  });
+  head.append(infoButton);
+  const row = make('div', 'time-row');
+  const makeInput = (placeholder, label) => {
+    const field = make('label', 'time-field');
+    field.append(make('span', 'time-label', label));
+    const input = make('input');
+    input.type = 'text';
+    input.inputMode = 'text';
+    input.autocomplete = 'off';
+    input.autocapitalize = 'off';
+    input.spellcheck = false;
+    input.placeholder = placeholder;
+    field.append(input);
+    row.append(field);
+    return input;
+  };
+  const startInput = makeInput(strings['cal.startPlaceholder'], strings['cal.start']);
+  const endInput = makeInput(strings['cal.endPlaceholder'], strings['cal.end']);
+  const reading = make('p', 'time-reading');
+  reading.setAttribute('aria-live', 'polite');
+  const show = (final) => {
+    const r = resolveTimes(startInput.value, endInput.value);
+    startInput.classList.toggle('is-invalid', r.error === 'start' && final);
+    endInput.classList.toggle('is-invalid', r.error === 'end' && final);
+    reading.classList.toggle('is-error', Boolean(r.error));
+    if (r.none) reading.textContent = strings['cal.timeAllDay'];
+    else if (r.error === 'start') reading.textContent = final ? strings['cal.timeErrStart'] : '';
+    else if (r.error === 'end') reading.textContent = final ? strings['cal.timeErrEnd'] : '';
+    else if (r.error === 'needStart') reading.textContent = strings['cal.timeNeedStart'];
+    else {
+      const range = `${formatTime(r.start)}–${formatTime(r.end)}${r.endNextDay ? ` ${strings['cal.nextDay']}` : ''}`;
+      reading.textContent = r.defaultedEnd ? t('cal.timeReadingDefault', { range }) : range;
+    }
+    return r;
+  };
+  for (const input of [startInput, endInput]) {
+    input.addEventListener('input', () => show(false));
+    input.addEventListener('blur', () => show(true));
+  }
+  show(false);
+  const element = make('div', 'time-box');
+  element.append(head, help, row, reading);
+  return { element, read: () => show(true) };
+}
+
 // values: { title, details, date, repeat }. Returns when the pop-up is closed.
-export function openCalendarChooser({ id, values, fallback, names = [], direct = true }) {
+export function openCalendarChooser({ id, values, fallback, names = [], direct = true, times = null }) {
   const connected = isConnected();
   // contact names go to a kSuite / CalDAV calendar (through the relay) only if switched on in Settings
   if (connected && connection().type === 'caldav' && !connection().includeNames) names = [];
@@ -32,7 +92,7 @@ export function openCalendarChooser({ id, values, fallback, names = [], direct =
     showToast(strings['cal.added'], 8000, { label: strings['cal.undo'], run: () => removeEntry(entry).catch(() => {}) });
   };
   if (direct && connected) {
-    return addNow(null).catch(() => {
+    return addNow(times).catch(() => {
       showToast(strings['cal.addFailed']);
       return openCalendarChooser({ id, values, fallback, names, direct: false });
     });
@@ -47,62 +107,9 @@ export function openCalendarChooser({ id, values, fallback, names = [], direct =
     let timeBox = null;
     let readTimes = () => ({ none: true });
     if (info.start === info.end) {
-      const head = make('div', 'time-head');
-      head.append(make('span', 'time-title', strings['cal.timeLabel']));
-      const infoButton = make('button', 'time-info', 'i');
-      infoButton.type = 'button';
-      infoButton.setAttribute('aria-label', strings['cal.timeInfoLabel']);
-      infoButton.setAttribute('aria-expanded', 'false');
-      const help = make('div', 'time-help');
-      help.hidden = true;
-      for (const line of strings['cal.timeHelp'].split('\n')) help.append(make('p', '', line));
-      infoButton.addEventListener('click', () => {
-        help.hidden = !help.hidden;
-        infoButton.setAttribute('aria-expanded', String(!help.hidden));
-      });
-      head.append(infoButton);
-      const row = make('div', 'time-row');
-      const makeInput = (placeholder, label) => {
-        const field = make('label', 'time-field');
-        field.append(make('span', 'time-label', label));
-        const input = make('input');
-        input.type = 'text';
-        input.inputMode = 'text';
-        input.autocomplete = 'off';
-        input.autocapitalize = 'off';
-        input.spellcheck = false;
-        input.placeholder = placeholder;
-        field.append(input);
-        row.append(field);
-        return input;
-      };
-      const startInput = makeInput(strings['cal.startPlaceholder'], strings['cal.start']);
-      const endInput = makeInput(strings['cal.endPlaceholder'], strings['cal.end']);
-      const reading = make('p', 'time-reading');
-      reading.setAttribute('aria-live', 'polite');
-      const show = (final) => {
-        const r = resolveTimes(startInput.value, endInput.value);
-        startInput.classList.toggle('is-invalid', r.error === 'start' && final);
-        endInput.classList.toggle('is-invalid', r.error === 'end' && final);
-        reading.classList.toggle('is-error', Boolean(r.error));
-        if (r.none) reading.textContent = strings['cal.timeAllDay'];
-        else if (r.error === 'start') reading.textContent = final ? strings['cal.timeErrStart'] : '';
-        else if (r.error === 'end') reading.textContent = final ? strings['cal.timeErrEnd'] : '';
-        else if (r.error === 'needStart') reading.textContent = strings['cal.timeNeedStart'];
-        else {
-          const range = `${formatTime(r.start)}–${formatTime(r.end)}${r.endNextDay ? ` ${strings['cal.nextDay']}` : ''}`;
-          reading.textContent = r.defaultedEnd ? t('cal.timeReadingDefault', { range }) : range;
-        }
-        return r;
-      };
-      for (const input of [startInput, endInput]) {
-        input.addEventListener('input', () => show(false));
-        input.addEventListener('blur', () => show(true));
-      }
-      show(false);
-      readTimes = () => show(true);
-      timeBox = make('div', 'time-box');
-      timeBox.append(head, help, row, reading);
+      const built = buildTimeBox();
+      timeBox = built.element;
+      readTimes = built.read;
       panel.append(timeBox);
     }
     const choices = [
@@ -160,22 +167,40 @@ export function calendarButton({ getId, getValues, getFallback, getNames = () =>
   return { element: wrap, refresh };
 }
 
-// The tick box on a new event.
+// The tick box on a new event. With a connected calendar the optional time fields appear under it once it is ticked
+// (the event is then added without a pop-up).
 export function calendarTick({ getValues }) {
   const label = make('label', 'check calendar-tick');
   const box = make('input');
   box.type = 'checkbox';
-  box.addEventListener('change', () => box.checked && warmUp());
+  box.addEventListener('change', () => {
+    if (box.checked) warmUp();
+    refresh();
+  });
   label.append(box, make('span', '', strings['cal.tick']));
   const hint = make('p', 'hint', strings['cal.needDay']);
   const wrap = make('div', 'calendar-add');
-  wrap.append(label, hint);
-  const refresh = () => {
-    const ok = Boolean(calendarInfo(getValues().date, getValues().repeat));
-    box.disabled = !ok;
-    if (!ok) box.checked = false;
-    hint.hidden = ok;
-  };
+  const time = buildTimeBox();
+  time.element.hidden = true;
+  wrap.append(label, hint, time.element);
+  function refresh() {
+    const info = calendarInfo(getValues().date, getValues().repeat);
+    box.disabled = !info;
+    if (!info) box.checked = false;
+    hint.hidden = Boolean(info);
+    time.element.hidden = !(box.checked && isConnected() && info && info.start === info.end);
+  }
   refresh();
-  return { element: wrap, refresh, checked: () => box.checked };
+  const resolved = () => (time.element.hidden ? null : time.read());
+  const problemKeys = { start: 'cal.timeErrStart', end: 'cal.timeErrEnd', needStart: 'cal.timeNeedStart' };
+  return {
+    element: wrap,
+    refresh,
+    checked: () => box.checked,
+    times: resolved,
+    problem: () => {
+      const r = resolved();
+      return r && r.error ? strings[problemKeys[r.error]] : '';
+    },
+  };
 }
