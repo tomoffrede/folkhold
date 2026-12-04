@@ -206,6 +206,24 @@
 </div>
 </details>
 
+<details class="setting-group" id="group-calendar-events">
+<summary data-text="calset.group"></summary>
+<div class="setting-body">
+<div class="setting">
+<label class="check"><input type="checkbox" id="calset-tick"><span data-text="calset.tick"></span></label>
+<p class="hint" data-text="calset.tickHint"></p>
+</div>
+<div class="setting">
+<h3 class="group-title" data-text="calset.withTitle"></h3>
+<label class="field"><span data-text="calset.place"></span><select class="cond-select" id="calset-place"></select></label>
+<label class="field"><span data-text="calset.style"></span><select class="cond-select" id="calset-style"></select></label>
+<label class="field"><span data-text="calset.form"></span><select class="cond-select" id="calset-form"></select></label>
+<label class="field"><span data-text="calset.join"></span><select class="cond-select" id="calset-join"></select></label>
+<p class="hint"><strong data-text="calset.example"></strong> <span id="calset-preview"></span></p>
+</div>
+</div>
+</details>
+
 <details class="setting-group" id="group-calendar">
 <summary data-text="calconn.group"></summary>
 <div class="setting-body">
@@ -218,6 +236,8 @@
 <button type="button" class="btn btn-secondary btn-small" id="calconn-google" data-text="calconn.connectGoogle"></button>
 <button type="button" class="btn btn-secondary btn-small" id="calconn-connect" data-text="calconn.connect"></button>
 <button type="button" class="btn btn-secondary btn-small" id="calconn-disconnect" data-text="calconn.disconnect" hidden></button>
+<label class="check" id="calconn-follow-row" hidden><input type="checkbox" id="calconn-follow"><span data-text="calconn.follow"></span></label>
+<p class="hint" id="calconn-follow-hint" data-text="calconn.followHint" hidden></p>
 <label class="check" id="calconn-names-row" hidden><input type="checkbox" id="calconn-names"><span data-text="calconn.names"></span></label>
 <p class="hint" data-text="calconn.namesHint"></p>
 </div>

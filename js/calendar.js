@@ -42,13 +42,15 @@ export function calendarInfo(date, repeat = false) {
 // withTitle (optional, e.g. "with Anna, Ben") is added to the title in brackets if the title stays short enough;
 // otherwise withLine (e.g. "With: Anna, Ben") is added to the description instead.
 const TITLE_ROOM = 60;
-export function calendarTexts({ title, details, fallback, withLine = '', withTitle = '' }) {
+// place: 'auto' (in the title when it fits, else in the description), 'title' (always), 'description' (always).
+// decorate(summary) puts the names into a title; withLine is the description line ("With: Anna, Ben").
+export function calendarTexts({ title, details, fallback, withLine = '', decorate = null, place = 'auto' }) {
   const texts = plainTexts({ title, details, fallback });
   let { summary } = texts;
   let line = withLine;
-  if (withTitle) {
-    const joined = `${summary} (${withTitle})`;
-    if (joined.length <= TITLE_ROOM) { summary = joined; line = ''; }
+  if (decorate && place !== 'description') {
+    const longer = decorate(summary);
+    if (place === 'title' || longer.length <= TITLE_ROOM) { summary = longer; line = ''; }
   }
   return { summary, description: [line, texts.description].filter(Boolean).join('\n\n') };
 }

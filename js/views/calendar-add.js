@@ -8,6 +8,8 @@ import { openModal } from './modal.js';
 import { showToast } from './toast.js';
 import { isConnected, connection, addEvent, removeEntry, warmUp } from '../calprovider.js';
 import { t } from '../strings.js';
+import * as settings from '../settings.js';
+import { decorate, joinNames, autoTick } from '../calnames.js';
 
 function make(tag, className, text) {
   const node = document.createElement(tag);
@@ -81,11 +83,12 @@ export function buildTimeBox() {
 function prepare({ values, fallback, names }) {
   // contact names go to a kSuite / CalDAV calendar (through the relay) only if switched on in Settings
   const hidden = isConnected() && connection().type === 'caldav' && !connection().includeNames;
-  const shown = hidden ? [] : names;
-  const withLine = shown.length ? t('cal.with', { names: shown.join(', ') }) : ''; // "With: Anna, Ben"
-  const withTitle = shown.length ? t('cal.withTitle', { names: shown.join(', ') }) : ''; // "with Anna, Ben"
+  const place = settings.get('calendarWithPlace');
+  const shown = hidden || place === 'none' ? [] : names;
+  const withLine = shown.length && place !== 'title' ? t('cal.with', { names: joinNames(shown) }) : ''; // "With: Anna, Ben"
   const info = calendarInfo(values.date, values.repeat);
-  return { info, texts: info ? calendarTexts({ title: values.title, details: values.details, fallback, withLine, withTitle }) : null };
+  return { info, texts: info ? calendarTexts({ title: values.title, details: values.details, fallback, withLine, decorate: shown.length && (values.title || values.details) ? (summary) => decorate(summary, shown) : null, // with no title the fallback ("Event with Anna") already names them
+       place }) : null };
 }
 
 // Brings the calendar entry of an event that was added before up to date (after the event was edited). Same entry, so it is replaced.
@@ -195,7 +198,12 @@ export function calendarTick({ getValues }) {
   const label = make('label', 'check calendar-tick');
   const box = make('input');
   box.type = 'checkbox';
+  let wanted = false; // what the person (or the default for "You & …" events) wants; the box also needs a usable date
+  let touched = false; // the person ticked or unticked it themselves
+  let lastKind = null;
   box.addEventListener('change', () => {
+    touched = true;
+    wanted = box.checked;
     if (box.checked) warmUp();
     refresh();
   });
@@ -206,9 +214,18 @@ export function calendarTick({ getValues }) {
   time.element.hidden = true;
   wrap.append(label, hint, time.element);
   function refresh() {
-    const info = calendarInfo(getValues().date, getValues().repeat);
+    const values = getValues();
+    // Choosing "You & …" ticks the box by itself (if that is switched on in Settings); choosing "their life" unticks it again.
+    if (values.kind !== lastKind) {
+      lastKind = values.kind;
+      if (!touched) {
+        wanted = values.kind === 'together' && autoTick(isConnected());
+        if (wanted) warmUp();
+      }
+    }
+    const info = calendarInfo(values.date, values.repeat);
     box.disabled = !info;
-    if (!info) box.checked = false;
+    box.checked = wanted && Boolean(info);
     hint.hidden = Boolean(info);
     time.element.hidden = !(box.checked && isConnected() && info && info.start === info.end);
   }

@@ -43,6 +43,9 @@ function render() {
   $('calconn-disconnect').hidden = !connection;
   $('calconn-names-row').hidden = !connection || google; // contact names always go with a Google event: it is sent straight to Google
   $('calconn-names').checked = Boolean(connection && connection.includeNames);
+  $('calconn-follow-row').hidden = !connection;
+  $('calconn-follow-hint').hidden = !connection;
+  $('calconn-follow').checked = settings.get('calendarFollow') !== false;
   if (google) gcal.preload().catch(() => {});
 }
 
@@ -255,6 +258,7 @@ export function initCalendarConnection() {
   $('calconn-google').addEventListener('click', openGoogle);
   $('calconn-disconnect').addEventListener('click', disconnect);
   $('calconn-info').addEventListener('click', openHelp);
+  $('calconn-follow').addEventListener('change', (event) => settings.set('calendarFollow', event.target.checked));
   $('calconn-names').addEventListener('change', async (event) => {
     const connection = getConnection();
     if (!connection) return;

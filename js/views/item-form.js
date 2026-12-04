@@ -22,6 +22,8 @@ import { openModal, confirmModal } from './modal.js';
 import { primeKeyboard, focusSoon } from '../keyboard.js';
 import { calendarButton, calendarTick, openCalendarChooser, updateEntry } from './calendar-add.js';
 import { connection } from '../calprovider.js';
+import * as settings from '../settings.js';
+import { nameFor } from '../calnames.js';
 
 const $ = (id) => document.getElementById(id);
 const ID = '([0-9a-f-]+)';
@@ -179,9 +181,9 @@ function linkedLine(template, contacts) {
 }
 
 // The calendar title of an event that has no title and no details: "Event with Anna, Berta".
-// The full names of the contacts, for the calendar event's "With: …" line.
+// The contacts' names as chosen in Settings (full, first name, …), for the calendar entry.
 function calendarNames(contactIds) {
-  return [...new Set(contactIds)].map((id) => store.get('contact', id)).filter(Boolean).map(displayName);
+  return [...new Set(contactIds)].map((id) => store.get('contact', id)).filter(Boolean).map((contact) => nameFor(contact));
 }
 
 function calendarFallback(contactIds) {
@@ -216,6 +218,7 @@ function buildNew(page, route) {
   let tick = null; // the "add to my calendar" tick box (events only)
   const fields = kind.makeFields({ onChange: () => { keepDraft(); if (tick) tick.refresh(); } });
   if (route.kind === 'event') tick = calendarTick({ getValues: () => fields.get() });
+  if (tick) tick.refresh(); // an event that starts as "You & …" (a restored draft) is ticked at once
   syncNames();
   const error = makeError();
   const save = make('button', 'btn btn-primary btn-form', S(route.kind, 'save'));
@@ -269,7 +272,7 @@ function buildEdit(page, route, note, contact) {
 
   // An event that was added to the connected calendar is updated there too.
   const syncEntry = async (changes, contactIds) => {
-    if (route.kind !== 'event') return;
+    if (route.kind !== 'event' || settings.get('calendarFollow') === false) return;
     const mark = (events.get(note.id) || {}).calendar;
     if (!mark || !connection() || connection().type !== mark.type) return;
     try {

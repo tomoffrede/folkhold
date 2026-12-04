@@ -5,6 +5,7 @@ import * as store from './store.js';
 import * as linked from './linked.js';
 import { sortEvents, yearlyDate } from './dates.js';
 import { entryFor, removeEntry } from './calprovider.js';
+import * as settings from './settings.js';
 
 const MANAGED = ['title', 'details', 'date', 'repeat', 'kind'];
 
@@ -43,6 +44,7 @@ export function problemWithCalendar() {
 
 async function dropEntry(event) {
   const mark = event && event.calendar;
+  if (settings.get('calendarFollow') === false) return; // switched off in Settings: the calendar keeps its entry
   const entry = mark && entryFor(event.id, mark.type);
   if (!entry) return;
   try {

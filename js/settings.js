@@ -13,6 +13,12 @@ const DEFAULTS = {
   showPriority: true, // show the priority choice when writing a note
   tourVisits: 0, // how many visits showed the "take the tour" card on Home
   tourDone: false, // the tour was opened or its card dismissed
+  calendarTickTogether: null, // null = tick "Add to calendar" by itself for "You & …" events when a calendar is connected; true/false = your choice
+  calendarWithPlace: 'auto', // contact names in calendar entries: 'auto' (title, else description), 'title', 'description', 'none'
+  calendarWithStyle: 'paren-with', // 'paren-with' (Dinner (with Anna)), 'paren', 'dash-with', 'dash', 'prefix'
+  calendarNameForm: 'full', // 'full', 'first', 'short' (Anna L.), 'nick'
+  calendarNameJoin: 'comma', // 'comma', 'and', 'amp'
+  calendarFollow: true, // editing or deleting an event also changes or removes its calendar entry
   calendarConnection: null, // { type: 'caldav', server, username, password, includeNames } once a calendar is connected
 };
 
