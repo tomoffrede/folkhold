@@ -5,16 +5,15 @@ import * as settings from './settings.js';
 
 export const PLACES = ['auto', 'title', 'description', 'none'];
 export const STYLES = ['paren-with', 'paren', 'dash-with', 'dash', 'prefix'];
-export const FORMS = ['full', 'first', 'short', 'nick'];
+export const FORMS = ['full', 'first', 'short'];
 export const JOINS = ['comma', 'and', 'amp'];
 
-// One contact's name: full "Anna Lee", first "Anna" (or the nickname), short "Anna L.", nick "Annie" (or the first name).
+// One contact's name: full "Anna Lee", first "Anna" (or the nickname), short "Anna L.".
 export function nameFor(contact, form = settings.get('calendarNameForm')) {
   const { firstName = '', lastName = '', nickname = '' } = contact;
   const whole = [firstName, lastName].filter(Boolean).join(' ') || nickname;
   if (form === 'first') return firstName || nickname || lastName;
   if (form === 'short') return firstName && lastName ? `${firstName} ${[...lastName][0]}.` : whole;
-  if (form === 'nick') return nickname || firstName || lastName;
   return whole;
 }
 

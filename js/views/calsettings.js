@@ -6,21 +6,21 @@ import { isConnected } from '../calprovider.js';
 import { PLACES, STYLES, FORMS, JOINS, nameFor, joinNames, decorate, autoTick } from '../calnames.js';
 
 const $ = (id) => document.getElementById(id);
-const ANNA = { firstName: 'Anna', lastName: 'Lee', nickname: 'Annie' };
+const RUPAUL = { firstName: 'RuPaul', lastName: 'Charles' };
 const BEN = { firstName: 'Ben', lastName: 'Fox' };
 const CARA = { firstName: 'Cara', lastName: 'Diaz' };
 
 const SELECTS = [
   { id: 'calset-place', key: 'calendarWithPlace', values: PLACES, label: (v) => strings[`calset.place.${v}`] },
-  { id: 'calset-style', key: 'calendarWithStyle', values: STYLES, label: (v) => decorate(strings['calset.sample'], ['Anna Lee'], v) },
-  { id: 'calset-form', key: 'calendarNameForm', values: FORMS, label: (v) => `${strings[`calset.form.${v}`]}: ${nameFor(ANNA, v)}` },
-  { id: 'calset-join', key: 'calendarNameJoin', values: JOINS, label: (v) => joinNames(['Anna', 'Ben', 'Cara'], v) },
+  { id: 'calset-style', key: 'calendarWithStyle', values: STYLES, label: (v) => decorate(strings['calset.sample'], ['RuPaul Charles'], v) },
+  { id: 'calset-form', key: 'calendarNameForm', values: FORMS, label: (v) => `${strings[`calset.form.${v}`]}: ${nameFor(RUPAUL, v)}` },
+  { id: 'calset-join', key: 'calendarNameJoin', values: JOINS, label: (v) => joinNames(['RuPaul', 'Ben', 'Cara'], v) },
 ];
 
 function preview() {
   const place = settings.get('calendarWithPlace');
   const form = settings.get('calendarNameForm');
-  const names = [ANNA, BEN, CARA].map((person) => nameFor(person, form));
+  const names = [RUPAUL, BEN, CARA].map((person) => nameFor(person, form));
   const sample = strings['calset.sample'];
   if (place === 'none') return sample;
   if (place === 'description') return `${sample} · ${t('cal.with', { names: joinNames(names) })}`;
